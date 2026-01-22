@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Tap Ball Royale</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0b3d91">
+
+  <!-- App Name -->
+  <meta name="application-name" content="Tap Ball Royale">
+  <meta name="apple-mobile-web-app-title" content="Tap Ball Royale">
+
+  <!-- Icon -->
+  <link rel="icon" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
+</head>
+<!-- APP NAME -->
+<meta name="application-name" content="Tap Ball Royale">
+<meta name="apple-mobile-web-app-title" content="Tap Ball Royale">
+
+<!-- ICON -->
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+
+<!-- MANIFEST -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b3d91">
+<meta name="application-name" content="Tap Ball Royale">
+<meta name="apple-mobile-web-app-title" content="Tap Ball Royale">
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:linear-gradient(#0b3d91,#06142e);
+  color:white;
+  text-align:center;
+}
+
+/* TOP BAR */
+#topBar{
+  display:flex;
+  justify-content:space-around;
+  padding:10px;
+  font-size:14px;
+}
+
+/* GAME AREA */
+#gameArea{
+  position:relative;
+  width:300px;
+  height:300px;
+  margin:15px auto;
+  background:#1b5e20;
+  border-radius:20px;
+  border:4px solid gold;
+  overflow:hidden;
+}
+
+#circle{
+  width:48px;
+  height:48px;
+  border-radius:50%;
+  position:absolute;
+  background:red;
+  background-size:cover;
+  background-position:center;
+}
+
+#bonus{
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  position:absolute;
+  background:black;
+  display:none;
+}
+
+/* BUTTONS */
+button{
+  padding:10px 20px;
+  margin:6px;
+  border:none;
+  border-radius:14px;
+  font-size:15px;
+  cursor:pointer;
+}
+.yellow{background:gold}
+
+/* OVERLAY */
+.overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.7);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:10;
+}
+.box{
+  background:white;
+  color:black;
+  padding:20px;
+  border-radius:20px;
+  width:280px;
+}
+
+/* SHOP */
+.skin{
+  padding:8px;
+  margin:6px;
+  border-radius:10px;
+  cursor:pointer;
+}
+.locked{background:#ccc}
+.owned{background:#8bc34a}
+.selected{border:3px solid gold}
+
+/* EFFECT */
+.rainbow{
+  animation:rainbow 1s infinite linear;
+}
+@keyframes rainbow{
+  0%{background:red}
+  25%{background:yellow}
+  50%{background:lime}
+  75%{background:cyan}
+  100%{background:red}
+}
+</style>
+</head>
+
+<body>
+
+<h2>🎯 Tap Ball Royale</h2>
+
+<div id="topBar">
+  <div>🏆 مرحلة <span id="level">1</span></div>
+  <div>⏱️ <span id="time">100</span></div>
+  <div>💎 <span id="coins">0</span></div>
+</div>
+
+<div>النقاط: <span id="score">0</span>/<span id="target">10</span></div>
+
+<div id="gameArea">
+  <div id="circle"></div>
+  <div id="bonus"></div>
+</div>
+
+<button onclick="openShop()">🛒 المتجر</button>
+<button onclick="openRanking()">🏆 الترتيب</button>
+<button onclick="openDaily()">🎁 صندوق يومي</button>
+
+<!-- RESULT -->
+<div id="result" class="overlay">
+  <div class="box">
+    <h3 id="resultText"></h3>
+    <button id="nextBtn" class="yellow" onclick="nextLevel()">المرحلة القادمة</button>
+    <button id="retryBtn" onclick="retry()">🔄 إعادة المحاولة</button>
+  </div>
+</div>
+
+<!-- SHOP -->
+<div id="shop" class="overlay">
+  <div class="box">
+    <h3>🛒 متجر السكينات</h3>
+    <div id="skins"></div>
+
+    <hr>
+    <h4>📸 سكين بصورة (1000 💎)</h4>
+    <input type="file" accept="image/*" onchange="uploadSkin(event)">
+
+    <button onclick="closeShop()">رجوع</button>
+  </div>
+</div>
+
+<!-- RANKING -->
+<div id="ranking" class="overlay">
+  <div class="box">
+    <h3>🏆 ترتيب محلي</h3>
+    <p>أعلى مرحلة وصلت ليها:</p>
+    <h2 id="bestLevel">1</h2>
+    <button onclick="closeRanking()">رجوع</button>
+  </div>
+</div>
+
+<!-- DAILY -->
+<div id="daily" class="overlay">
+  <div class="box">
+    <h3>🎁 الصندوق اليومي</h3>
+    <p id="dailyText"></p>
+    <button onclick="claimDaily()" class="yellow">فتح</button>
+    <button onclick="closeDaily()">رجوع</button>
+  </div>
+</div>
+
+<script>
+/* ===== SOUND ===== */
+const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+let audioEnabled=false;
+document.body.addEventListener("click",()=>{
+  if(!audioEnabled){audioCtx.resume();audioEnabled=true;}
+});
+function sound(f,d){
+  const o=audioCtx.createOscillator();
+  const g=audioCtx.createGain();
+  o.frequency.value=f;
+  o.connect(g);g.connect(audioCtx.destination);
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+d);
+  o.stop(audioCtx.currentTime+d);
+}
+
+/* ===== DATA ===== */
+let level=Number(localStorage.getItem("level")||1);
+let bestLevel=Number(localStorage.getItem("bestLevel")||1);
+let coins=Number(localStorage.getItem("coins")||0);
+let owned=JSON.parse(localStorage.getItem("owned")||'["red"]');
+let skin=localStorage.getItem("skin")||"red";
+
+/* ===== GAME ===== */
+let score=0;
+let target=level*10;
+let time=100;
+let timer;
+let playing=true;
+
+const circle=document.getElementById("circle");
+const bonus=document.getElementById("bonus");
+
+document.getElementById("level").textContent=level;
+document.getElementById("coins").textContent=coins;
+document.getElementById("target").textContent=target;
+
+/* APPLY SKIN */
+function applySkin(){
+  circle.className="";
+  circle.style.backgroundImage="";
+  if(skin==="red") circle.style.background="red";
+  if(skin==="blue") circle.style.background="blue";
+  if(skin==="green") circle.style.background="green";
+  if(skin==="rainbow") circle.classList.add("rainbow");
+  if(skin==="gold") circle.style.background="gold";
+  if(skin.startsWith("img:")){
+    circle.style.backgroundImage=`url(${skin.slice(4)})`;
+  }
+}
+applySkin();
+
+/* MOVE */
+function move(el){
+  el.style.left=Math.random()*250+"px";
+  el.style.top=Math.random()*250+"px";
+}
+
+/* EXPLOSION */
+function explode(x,y){
+  for(let i=0;i<10;i++){
+    const p=document.createElement("div");
+    p.style.cssText="position:absolute;width:6px;height:6px;background:orange;border-radius:50%";
+    p.style.left=x+"px";
+    p.style.top=y+"px";
+    gameArea.appendChild(p);
+    const dx=(Math.random()-0.5)*80;
+    const dy=(Math.random()-0.5)*80;
+    p.animate([{transform:"translate(0,0)",opacity:1},
+               {transform:`translate(${dx}px,${dy}px)`,opacity:0}],
+               {duration:500});
+    setTimeout(()=>p.remove(),500);
+  }
+}
+
+/* CLICK */
+circle.onclick=()=>{
+  if(!playing) return;
+  sound(500,0.1);
+  score++;
+  coins++;
+  localStorage.setItem("coins",coins);
+  document.getElementById("coins").textContent=coins;
+  document.getElementById("score").textContent=score;
+  explode(circle.offsetLeft+24,circle.offsetTop+24);
+  move(circle);
+  if(score>=target) endGame(true);
+};
+
+/* BONUS */
+bonus.onclick=()=>{
+  let p=Math.random()<0.15?10:Math.floor(Math.random()*8)+3;
+  coins+=p;
+  localStorage.setItem("coins",coins);
+  document.getElementById("coins").textContent=coins;
+  bonus.style.display="none";
+};
+
+/* TIMER */
+function startTimer(){
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    if(!playing)return;
+    time--;
+    document.getElementById("time").textContent=time;
+    if(time<=0) endGame(false);
+  },1000);
+}
+
+/* END GAME */
+function endGame(win){
+  playing=false;
+  clearInterval(timer);
+  document.getElementById("result").style.display="flex";
+  document.getElementById("resultText").textContent = win ? "🎉 ربحت" : "❌ خسرت";
+  document.getElementById("nextBtn").style.display = win ? "inline-block" : "none";
+  document.getElementById("retryBtn").style.display = win ? "none" : "inline-block";
+  sound(win?900:200,0.3);
+
+  if(win && level>bestLevel){
+    bestLevel=level;
+    localStorage.setItem("bestLevel",bestLevel);
+  }
+}
+
+function retry(){
+  document.getElementById("result").style.display="none";
+  resetLevel();
+}
+
+function nextLevel(){
+  level++;
+  localStorage.setItem("level",level);
+  resetLevel();
+}
+
+function resetLevel(){
+  score=0;
+  time=100;
+  target=level*10;
+  document.getElementById("level").textContent=level;
+  document.getElementById("score").textContent=0;
+  document.getElementById("target").textContent=target;
+  document.getElementById("time").textContent=time;
+  playing=true;
+  move(circle);
+  if(level%6===0){bonus.style.display="block";move(bonus);}
+  else bonus.style.display="none";
+  startTimer();
+}
+
+/* SHOP */
+function openShop(){
+  document.getElementById("shop").style.display="flex";
+  const s=document.getElementById("skins");
+  s.innerHTML="";
+  const list=[
+    {id:"red",price:0},
+    {id:"blue",price:100},
+    {id:"green",price:200},
+    {id:"rainbow",price:300},
+    {id:"gold",price:500}
+  ];
+  list.forEach(k=>{
+    const d=document.createElement("div");
+    d.className="skin";
+    if(owned.includes(k.id)) d.classList.add("owned");
+    else if(k.price>0) d.classList.add("locked");
+    if(k.id===skin) d.classList.add("selected");
+    d.textContent=k.id+" "+(owned.includes(k.id)?"✔":k.price+"💎");
+    d.onclick=()=>{
+      if(owned.includes(k.id)){
+        skin=k.id;
+        localStorage.setItem("skin",skin);
+        applySkin();
+        openShop();
+      }else if(coins>=k.price){
+        coins-=k.price;
+        owned.push(k.id);
+        localStorage.setItem("coins",coins);
+        localStorage.setItem("owned",JSON.stringify(owned));
+        document.getElementById("coins").textContent=coins;
+        openShop();
+      }
+    };
+    s.appendChild(d);
+  });
+}
+function closeShop(){document.getElementById("shop").style.display="none";}
+
+/* IMAGE SKIN */
+function uploadSkin(e){
+  if(coins<1000){alert("خاصك 1000 💎");return;}
+  const file=e.target.files[0];
+  const r=new FileReader();
+  r.onload=()=>{
+    coins-=1000;
+    skin="img:"+r.result;
+    localStorage.setItem("coins",coins);
+    localStorage.setItem("skin",skin);
+    document.getElementById("coins").textContent=coins;
+    applySkin();
+    alert("✔ تم تفعيل السكين");
+  };
+  r.readAsDataURL(file);
+}
+
+/* RANKING */
+function openRanking(){
+  document.getElementById("ranking").style.display="flex";
+  document.getElementById("bestLevel").textContent=bestLevel;
+}
+function closeRanking(){document.getElementById("ranking").style.display="none";}
+
+/* DAILY */
+function openDaily(){
+  document.getElementById("daily").style.display="flex";
+  const last=Number(localStorage.getItem("daily")||0);
+  const now=Date.now();
+  document.getElementById("dailyText").textContent =
+    now-last>86400000 ? "🎁 جاهز للفتح" : "⏳ رجع غدا";
+}
+function claimDaily(){
+  const last=Number(localStorage.getItem("daily")||0);
+  const now=Date.now();
+  if(now-last<86400000){alert("رجع غدا");return;}
+  const reward=Math.floor(Math.random()*200)+100;
+  coins+=reward;
+  localStorage.setItem("coins",coins);
+  localStorage.setItem("daily",now);
+  document.getElementById("coins").textContent=coins;
+  alert("ربحت "+reward+" 💎");
+}
+function closeDaily(){document.getElementById("daily").style.display="none";}
+
+/* START */
+move(circle);
+startTimer();
+</script>
+
+</body>
+</html>
